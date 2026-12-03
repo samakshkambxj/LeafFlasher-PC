@@ -176,7 +176,7 @@ class LeafFlasherTUI(App):
         self.set_interval(2.0, self.refresh_device)
         self.refresh_device()
 
-    def log(self, msg: str):
+    def write_log(self, msg: str):
         self.query_one("#log", Log).write_line(msg)
 
     def _set_busy(self, busy: bool):
@@ -186,7 +186,7 @@ class LeafFlasherTUI(App):
 
     def _check_busy(self) -> bool:
         if self._busy:
-            self.log("Another operation is running")
+            self.write_log("Another operation is running")
             return True
         return False
 
@@ -199,7 +199,7 @@ class LeafFlasherTUI(App):
             mode, info = detect_connected_device()
             self.call_from_thread(self._update_device, mode, info)
         except Exception as e:
-            self.call_from_thread(self.log, f"Device detect error: {e}")
+            self.call_from_thread(self.write_log, f"Device detect error: {e}")
 
     def _update_device(self, mode, info):
         self.device = DeviceState(mode=mode, info=info)
@@ -220,14 +220,14 @@ class LeafFlasherTUI(App):
     @work(thread=True, exclusive=True, group="op")
     def run_tool_worker(self, tool: str, args: list[str]):
         try:
-            self.call_from_thread(self.log, f"$ {tool} {' '.join(args)}")
+            self.call_from_thread(self.write_log, f"$ {tool} {' '.join(args)}")
             rc, out = run_tool(tool, args, timeout=180.0, cancel_flag=self._cancel.is_set)
             if out:
                 for line in out.splitlines():
-                    self.call_from_thread(self.log, line)
-            self.call_from_thread(self.log, f"{tool} exited with {rc}")
+                    self.call_from_thread(self.write_log, line)
+            self.call_from_thread(self.write_log, f"{tool} exited with {rc}")
         except Exception as e:
-            self.call_from_thread(self.log, f"Error: {e}")
+            self.call_from_thread(self.write_log, f"Error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
 
@@ -273,7 +273,7 @@ class LeafFlasherTUI(App):
     @on(Button.Pressed, "#payload_cancel")
     def _cancel_op(self):
         self._cancel.set()
-        self.log("Cancel requested")
+        self.write_log("Cancel requested")
 
     @on(Button.Pressed, "#flash_plan")
     def _flash_plan(self):
@@ -281,7 +281,7 @@ class LeafFlasherTUI(App):
             return
         source = self.query_one("#flash_source", Input).value.strip()
         if not source:
-            self.log("Flash source is required")
+            self.write_log("Flash source is required")
             return
         self._set_busy(True)
         self._cancel.clear()
@@ -301,7 +301,7 @@ class LeafFlasherTUI(App):
                 lines.append(f"{part} [{mode}] {item.size_bytes} bytes  {os.path.basename(item.file_path)}")
             self.call_from_thread(self._set_plan_log, lines)
         except Exception as e:
-            self.call_from_thread(self.log, f"Plan error: {e}")
+            self.call_from_thread(self.write_log, f"Plan error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
 
@@ -322,14 +322,14 @@ class LeafFlasherTUI(App):
     def _load_rom_items(self, source: str):
         src = os.path.abspath(source)
         if os.path.isdir(src):
-            self.call_from_thread(self.log, f"Indexing folder: {src}")
+            self.call_from_thread(self.write_log, f"Indexing folder: {src}")
             return index_rom_folder(src)
         if not os.path.isfile(src):
             raise FileNotFoundError(src)
         low = src.lower()
         if low.endswith(".zip") or low.endswith(".bin"):
             out_dir = os.path.join(os.path.expanduser("~"), "Downloads", "LeafFlasher", "unpacked_" + os.path.splitext(os.path.basename(src))[0][:40])
-            self.call_from_thread(self.log, f"Extracting {src} -> {out_dir}")
+            self.call_from_thread(self.write_log, f"Extracting {src} -> {out_dir}")
 
             def prog(done, total, speed, label):
                 if self._cancel.is_set():
@@ -370,7 +370,7 @@ class LeafFlasherTUI(App):
             return
         source = self.query_one("#flash_source", Input).value.strip()
         if not source:
-            self.log("Flash source is required")
+            self.write_log("Flash source is required")
             return
         self._set_busy(True)
         self._cancel.clear()
@@ -381,10 +381,10 @@ class LeafFlasherTUI(App):
         try:
             opts = self._flash_opts()
             items = self._load_rom_items(source)
-            self.call_from_thread(self.log, f"Flashing {len(items)} image(s)")
+            self.call_from_thread(self.write_log, f"Flashing {len(items)} image(s)")
 
             def log_cb(msg):
-                self.call_from_thread(self.log, str(msg))
+                self.call_from_thread(self.write_log, str(msg))
 
             def progress_cb(idx, total, label, done, tot):
                 pct = int(((idx + (done / max(1, tot))) / max(1, total)) * 100)
@@ -399,12 +399,12 @@ class LeafFlasherTUI(App):
                 pause_flag=lambda: False,
                 cancel_flag=self._cancel.is_set,
                 proc_holder=[None],
-                status_cb=lambda m, i: self.call_from_thread(self.log, f"Device: {m.value}"),
+                status_cb=lambda m, i: self.call_from_thread(self.write_log, f"Device: {m.value}"),
             )
             self.call_from_thread(self._set_progress, "#flash_progress", "#flash_status", 100, "Flash complete")
-            self.call_from_thread(self.log, "Flash completed")
+            self.call_from_thread(self.write_log, "Flash completed")
         except Exception as e:
-            self.call_from_thread(self.log, f"Flash error: {e}")
+            self.call_from_thread(self.write_log, f"Flash error: {e}")
             self.call_from_thread(self._set_progress, "#flash_progress", "#flash_status", 0, f"Error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
@@ -416,7 +416,7 @@ class LeafFlasherTUI(App):
         part = self.query_one("#part_name", Input).value.strip()
         img = self.query_one("#part_file", Input).value.strip()
         if not part or not img:
-            self.log("Partition name and image path are required")
+            self.write_log("Partition name and image path are required")
             return
         self._set_busy(True)
         self._cancel.clear()
@@ -429,11 +429,11 @@ class LeafFlasherTUI(App):
                 pct = int((done * 100) / max(1, total))
                 self.call_from_thread(self._set_progress, "#part_progress", "#part_status", pct, f"{part} {pct}%")
 
-            ok, msg = fastboot_flash_file(part, os.path.abspath(img), disable_verity=disable_verity, log_cb=lambda m: self.call_from_thread(self.log, str(m)), progress_cb=prog, proc_holder=[None], cancel_flag=self._cancel.is_set)
-            self.call_from_thread(self.log, f"{part}: {msg}")
+            ok, msg = fastboot_flash_file(part, os.path.abspath(img), disable_verity=disable_verity, log_cb=lambda m: self.call_from_thread(self.write_log, str(m)), progress_cb=prog, proc_holder=[None], cancel_flag=self._cancel.is_set)
+            self.call_from_thread(self.write_log, f"{part}: {msg}")
             self.call_from_thread(self._set_progress, "#part_progress", "#part_status", 100 if ok else 0, msg)
         except Exception as e:
-            self.call_from_thread(self.log, f"Partition flash error: {e}")
+            self.call_from_thread(self.write_log, f"Partition flash error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
 
@@ -443,7 +443,7 @@ class LeafFlasherTUI(App):
             return
         zip_path = self.query_one("#sideload_zip", Input).value.strip()
         if not zip_path:
-            self.log("ZIP path is required")
+            self.write_log("ZIP path is required")
             return
         self._set_busy(True)
         self._cancel.clear()
@@ -456,11 +456,11 @@ class LeafFlasherTUI(App):
                 pct = int((done * 100) / max(1, total))
                 self.call_from_thread(self._set_progress, "#sideload_progress", "#sideload_status", pct, f"Sideload {pct}%")
 
-            ok, msg = adb_sideload_zip(os.path.abspath(zip_path), progress_cb=prog, log_cb=lambda m: self.call_from_thread(self.log, str(m)), proc_holder=[None], cancel_flag=self._cancel.is_set)
-            self.call_from_thread(self.log, msg)
+            ok, msg = adb_sideload_zip(os.path.abspath(zip_path), progress_cb=prog, log_cb=lambda m: self.call_from_thread(self.write_log, str(m)), proc_holder=[None], cancel_flag=self._cancel.is_set)
+            self.call_from_thread(self.write_log, msg)
             self.call_from_thread(self._set_progress, "#sideload_progress", "#sideload_status", 100 if ok else 0, msg)
         except Exception as e:
-            self.call_from_thread(self.log, f"Sideload error: {e}")
+            self.call_from_thread(self.write_log, f"Sideload error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
 
@@ -470,7 +470,7 @@ class LeafFlasherTUI(App):
             return
         archive = self.query_one("#payload_archive", Input).value.strip()
         if not archive:
-            self.log("Archive path is required")
+            self.write_log("Archive path is required")
             return
         self._set_busy(True)
         self._cancel.clear()
@@ -481,9 +481,9 @@ class LeafFlasherTUI(App):
         try:
             entries = inspect_rom_archive(os.path.abspath(archive))
             self.call_from_thread(self._fill_payload_table, entries)
-            self.call_from_thread(self.log, f"Found {len(entries)} entries")
+            self.call_from_thread(self.write_log, f"Found {len(entries)} entries")
         except Exception as e:
-            self.call_from_thread(self.log, f"Inspect error: {e}")
+            self.call_from_thread(self.write_log, f"Inspect error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)
 
@@ -501,7 +501,7 @@ class LeafFlasherTUI(App):
         out_dir = self.query_one("#payload_out", Input).value.strip() or "extracted"
         parts_raw = self.query_one("#payload_parts", Input).value.strip()
         if not archive:
-            self.log("Archive path is required")
+            self.write_log("Archive path is required")
             return
         parts = [p.strip() for p in parts_raw.replace(",", " ").split() if p.strip()]
         self._set_busy(True)
@@ -530,10 +530,10 @@ class LeafFlasherTUI(App):
                 out = extract_selected_partitions(archive, selected, out_dir, progress_cb=prog, cancel_flag=self._cancel.is_set)
             else:
                 out = extract_full_rom_zip(archive, out_dir, progress_cb=prog, cancel_flag=self._cancel.is_set)
-            self.call_from_thread(self.log, f"Extracted {len(out)} file(s) to {out_dir}")
+            self.call_from_thread(self.write_log, f"Extracted {len(out)} file(s) to {out_dir}")
             self.call_from_thread(self._set_progress, "#payload_progress", "#payload_status", 100, f"Extracted {len(out)} file(s)")
         except Exception as e:
-            self.call_from_thread(self.log, f"Extract error: {e}")
+            self.call_from_thread(self.write_log, f"Extract error: {e}")
             self.call_from_thread(self._set_progress, "#payload_progress", "#payload_status", 0, f"Error: {e}")
         finally:
             self.call_from_thread(self._set_busy, False)

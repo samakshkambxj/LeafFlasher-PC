@@ -502,7 +502,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw = sys.argv[1:] if argv is None else list(argv)
+    if not raw:
+        parser.print_help()
+        return 0
+    args = parser.parse_args(raw)
     return int(args.func(args))
 
 
