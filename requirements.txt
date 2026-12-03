@@ -6,3 +6,4 @@ libusb-package>=1.0.26
 cryptography>=42.0.0
 Pillow>=10.0.0
 pyinstaller>=6.0.0
+textual>=0.80.0
