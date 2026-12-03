@@ -50,7 +50,7 @@ jobs:
 
       - name: Verify Python Syntax & Imports
         run: |
-          python -m py_compile i18n.py pt_bridge.py flash_engine.py payload_dumper.py usb_transport.py main.py
+          python -m py_compile i18n.py pt_bridge.py flash_engine.py payload_dumper.py usb_transport.py kernel_patch.py cli.py tui.py main.py
 
       - name: Build Linux Binary
         run: python -m PyInstaller --noconfirm LeafFlasher.spec
@@ -195,7 +195,7 @@ jobs:
 
       - name: Verify Python Syntax & Imports
         run: |
-          python -m py_compile i18n.py pt_bridge.py flash_engine.py payload_dumper.py usb_transport.py main.py
+          python -m py_compile i18n.py pt_bridge.py flash_engine.py payload_dumper.py usb_transport.py kernel_patch.py cli.py tui.py main.py
 
       - name: Build Windows Standalone EXE
         run: python -m PyInstaller --noconfirm LeafFlasher.spec

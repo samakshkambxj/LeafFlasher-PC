@@ -179,6 +179,32 @@ def cmd_flash(args):
                 stem = args.extra_part.lower()
             opts.extra_files.append(ExtraOverride(os.path.abspath(f), stem))
 
+        if args.kernel:
+            from kernel_patch import patch_boot_with_kernel, find_magiskboot
+
+            target_stem = "boot"
+            boot_item = next((it for it in rom_items if it.stem == target_stem), None)
+            if boot_item is None:
+                print(f"Could not find {target_stem}.img in ROM to patch kernel", file=sys.stderr)
+                return 1
+            mb = find_magiskboot()
+            if not mb:
+                print("magiskboot not found in PATH; required for --kernel", file=sys.stderr)
+                return 1
+            out_dir = os.path.join(os.path.expanduser("~"), "Downloads", "LeafFlasher", "patched")
+            os.makedirs(out_dir, exist_ok=True)
+            out_path = os.path.join(out_dir, f"{target_stem}.kernel-patched.img")
+            patched = patch_boot_with_kernel(
+                boot_item.file_path,
+                args.kernel,
+                output_path=out_path,
+                magiskboot_path=mb,
+                log_cb=_log,
+            )
+            opts.extra_files = [x for x in opts.extra_files if x.target_stem != target_stem]
+            opts.extra_files.append(ExtraOverride(patched, target_stem))
+            _log(f"Kernel patched into {target_stem}.img")
+
         item_map = merge_rom_items_with_overrides(rom_items, opts)
         ctx = _detect_flash_plan_context(item_map, opts)
         _, planned = plan_rom_flash_steps(
@@ -445,6 +471,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--disable-verity", action="store_true", help="Disable vbmeta verity/verification")
     s.add_argument("--extra", action="append", default=[], help="Extra image to flash (repeatable)")
     s.add_argument("--extra-part", help="Partition name for --extra image(s)")
+    s.add_argument("--kernel", help="AnyKernel3 ZIP or kernel Image to patch into boot.img via magiskboot")
     s.add_argument("--dry-run", action="store_true", help="Plan only, do not flash")
     s.set_defaults(func=cmd_flash)
 

@@ -58,7 +58,7 @@ All releases are built directly from source by [GitHub Actions](.github/workflow
 
 Everything you can do with **Leaf Flasher PC**:
 
-- **Flash Full ROM Packages:** Install Fastboot ROM `.zip` archives, A/B OTA `payload.bin` files, or extracted ROM folders with a simple 4-step guide (choose **Slot A / B**, **Clean Wipe** or **Dirty Update**, optional **extra rooted `.img` files**, and **dm-verity disable** for port ROMs / GSIs).
+- **Flash Full ROM Packages:** Install Fastboot ROM `.zip` archives, A/B OTA `payload.bin` files, or extracted ROM folders with a simple 4-step guide (choose **Slot A / B**, **Clean Wipe** or **Dirty Update**, optional **extra rooted `.img` files** or **custom kernel patching** from an AnyKernel3 ZIP / kernel Image via `magiskboot`, and **dm-verity disable** for port ROMs / GSIs).
 - **Flash Individual Partitions (`.img`):** Flash custom recoveries (`TWRP` / `OrangeFox`), custom kernels, Magisk / KernelSU patched `boot.img` or `init_boot.img`, `dtbo.img`, or `vbmeta.img` with automatic partition name detection.
 - **Extract Images from ROM ZIPs:** Pull out only `boot.img`, `init_boot.img`, `vendor_boot.img`, or `dtbo.img` straight from multi-GB OTA ZIPs into your Downloads folder for root patching — without unpacking the whole ROM.
 - **ADB Sideload in Recovery:** Flash recovery `.zip` packages (GApps, Magisk, OTA updates) cleanly in Recovery mode with live percentage progress.
@@ -111,6 +111,7 @@ Leaf Flasher also ships with a command-line interface and a terminal UI.
 ./lf --help
 ./lf devices
 ./lf flash /path/to/rom.zip --slot a --reboot system
+./lf flash /path/to/rom.zip --kernel /path/to/AnyKernel3.zip
 ./lf partition boot boot.img
 ./lf sideload update.zip
 ./lf payload inspect payload.bin
@@ -123,6 +124,8 @@ Leaf Flasher also ships with a command-line interface and a terminal UI.
 ```
 
 If installed to your PATH, you can use `lf` and `lftui` directly. The CLI uses stdlib `argparse` and reuses the same core flashing/payload/platform-tools modules as the GUI. The TUI uses `textual` and provides interactive tabs for device status, flashing, partition flashing, sideload, payload extraction, and tools.
+
+Custom kernel flashing (`--kernel` in CLI, the kernel field in TUI, or **Custom Kernel** in the GUI flasher wizard) accepts an AnyKernel3 ZIP or a raw kernel `Image`/`Image.gz-dtb`/`zImage` file. Leaf Flasher extracts the kernel, patches the ROM's `boot.img` with `magiskboot`, and flashes the patched image. `magiskboot` must be available in `PATH` (or placed next to the app).
 
 ## Build from Source
 

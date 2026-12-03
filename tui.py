@@ -93,6 +93,8 @@ class LeafFlasherTUI(App):
                         with Horizontal(classes="row"):
                             yield Checkbox("Wipe data", id="flash_wipe")
                             yield Checkbox("Disable verity", id="flash_verity")
+                        with Horizontal(classes="row"):
+                            yield Input(placeholder="Custom kernel (AnyKernel3 ZIP or Image, optional)", id="flash_kernel", classes="grow")
                         with Horizontal(classes="row", id="flash_actions"):
                             yield Button("Plan", id="flash_plan", variant="primary")
                             yield Button("Start Flash", id="flash_start", variant="success")
@@ -280,18 +282,21 @@ class LeafFlasherTUI(App):
         if self._check_busy():
             return
         source = self.query_one("#flash_source", Input).value.strip()
+        kernel = self.query_one("#flash_kernel", Input).value.strip()
         if not source:
             self.write_log("Flash source is required")
             return
         self._set_busy(True)
         self._cancel.clear()
-        self.do_flash_plan(source)
+        self.do_flash_plan(source, kernel)
 
     @work(thread=True, exclusive=True, group="op")
-    def do_flash_plan(self, source: str):
+    def do_flash_plan(self, source: str, kernel_source: str = ""):
         try:
             opts = self._flash_opts()
             items = self._load_rom_items(source)
+            if kernel_source:
+                self._apply_kernel_override(opts, items, os.path.abspath(kernel_source))
             item_map = merge_rom_items_with_overrides(items, opts)
             ctx = self._plan_ctx(item_map)
             _, planned = plan_rom_flash_steps(item_map, opts, legacy_non_dynamic=ctx["legacy_non_dynamic"], is_ab=ctx["is_ab"], slotted_override=ctx["slotted_override"] or None)
@@ -318,6 +323,31 @@ class LeafFlasherTUI(App):
             wipe_data=bool(self.query_one("#flash_wipe", Checkbox).value),
             disable_verity=bool(self.query_one("#flash_verity", Checkbox).value),
         )
+
+    def _apply_kernel_override(self, opts: FlashPlanOptions, rom_items, kernel_source: str):
+        from kernel_patch import patch_boot_with_kernel, find_magiskboot
+
+        target_stem = "boot"
+        boot_item = next((it for it in rom_items if it.stem == target_stem), None)
+        if boot_item is None:
+            raise FileNotFoundError(f"Could not find {target_stem}.img in ROM to patch kernel")
+        mb = find_magiskboot()
+        if not mb:
+            raise FileNotFoundError("magiskboot not found in PATH; required for custom kernel patching")
+        out_dir = os.path.join(os.path.expanduser("~"), "Downloads", "LeafFlasher", "patched")
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, f"{target_stem}.kernel-patched.img")
+        self.call_from_thread(self.write_log, f"Patching {target_stem}.img with custom kernel...")
+        patched = patch_boot_with_kernel(
+            boot_item.file_path,
+            kernel_source,
+            output_path=out_path,
+            magiskboot_path=mb,
+            log_cb=lambda m: self.call_from_thread(self.write_log, str(m)),
+        )
+        opts.extra_files = [x for x in opts.extra_files if x.target_stem != target_stem]
+        opts.extra_files.append(ExtraOverride(patched, target_stem))
+        self.call_from_thread(self.write_log, f"Kernel patched into {target_stem}.img -> {patched}")
 
     def _load_rom_items(self, source: str):
         src = os.path.abspath(source)
@@ -369,18 +399,21 @@ class LeafFlasherTUI(App):
         if self._check_busy():
             return
         source = self.query_one("#flash_source", Input).value.strip()
+        kernel = self.query_one("#flash_kernel", Input).value.strip()
         if not source:
             self.write_log("Flash source is required")
             return
         self._set_busy(True)
         self._cancel.clear()
-        self.do_flash(source)
+        self.do_flash(source, kernel)
 
     @work(thread=True, exclusive=True, group="op")
-    def do_flash(self, source: str):
+    def do_flash(self, source: str, kernel_source: str = ""):
         try:
             opts = self._flash_opts()
             items = self._load_rom_items(source)
+            if kernel_source:
+                self._apply_kernel_override(opts, items, os.path.abspath(kernel_source))
             self.call_from_thread(self.write_log, f"Flashing {len(items)} image(s)")
 
             def log_cb(msg):

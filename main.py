@@ -2421,7 +2421,7 @@ class LeafFlasherMainWindow(QMainWindow):
         s2l = QVBoxLayout(s2)
         s2l.setContentsMargins(0, 0, 0, 0)
         s2l.setSpacing(10)
-        self.lbl_extra_prompt = QLabel("Attach super_empty.img, or a Magisk / KernelSU patched boot.img or init_boot.img:")
+        self.lbl_extra_prompt = QLabel("Attach super_empty.img, a patched boot.img, or patch a custom kernel (AnyKernel3 ZIP / Image):")
         self.lbl_extra_prompt.setWordWrap(True)
         self.lbl_extra_prompt.setStyleSheet("color: #9BB0A5; font-size: 12px; font-weight: 600;")
         s2l.addWidget(self.lbl_extra_prompt)
@@ -2433,6 +2433,12 @@ class LeafFlasherMainWindow(QMainWindow):
             tag="Custom Override", accent_hex="#1ED484", badge_bg_hex="#123022",
         )
         self.btn_add_extra_ex.clicked.connect(self._add_extra_imgs)
+        self.btn_add_kernel_ex = OneUiRichChoiceCard(
+            "build", "Custom Kernel",
+            "Patch ROM boot.img with an AnyKernel3 ZIP or kernel Image using magiskboot",
+            tag="AK3 / Image", accent_hex="#F59E0B", badge_bg_hex="#281D0D",
+        )
+        self.btn_add_kernel_ex.clicked.connect(self._add_custom_kernel)
         self.btn_clr_extra_ex = OneUiRichChoiceCard(
             "check", "Keep Default ROM",
             "Use verified stock images from the selected ROM package",
@@ -2440,6 +2446,7 @@ class LeafFlasherMainWindow(QMainWindow):
         )
         self.btn_clr_extra_ex.clicked.connect(self._clear_extra_imgs)
         ex_row.addWidget(self.btn_add_extra_ex, 1)
+        ex_row.addWidget(self.btn_add_kernel_ex, 1)
         ex_row.addWidget(self.btn_clr_extra_ex, 1)
         s2l.addLayout(ex_row)
         self.lbl_extra_list = QLabel("Selected right now: No extra files added yet")
@@ -3496,6 +3503,63 @@ class LeafFlasherMainWindow(QMainWindow):
         self.plan_opts.extra_files.clear()
         self._refresh_wizard_ui()
 
+    def _add_custom_kernel(self):
+        if not self.rom_items:
+            show_info_popup(self, "ROM Required", "Load a ROM first so I know which boot image to patch.", caution=True)
+            return
+
+        kernel_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select AnyKernel3 ZIP or Kernel Image",
+            "",
+            "Kernel Files (*.zip *.img Image* zImage*);;All Files (*.*)",
+        )
+        if not kernel_path:
+            return
+
+        target_stem = "boot"
+        boot_item = next((it for it in self.rom_items if it.stem == target_stem), None)
+        if boot_item is None:
+            show_info_popup(self, "Boot Image Missing", f"Could not find {target_stem}.img in the loaded ROM.", caution=True)
+            return
+
+        try:
+            from kernel_patch import patch_boot_with_kernel, find_magiskboot
+
+            mb = find_magiskboot()
+            if not mb:
+                show_info_popup(
+                    self,
+                    "magiskboot Not Found",
+                    "Custom kernel patching needs magiskboot in PATH (or in the app/platform-tools folder).\n\nInstall Magisk's magiskboot and try again.",
+                    caution=True,
+                )
+                return
+
+            out_dir = os.path.join(os.path.expanduser("~"), "Downloads", "LeafFlasher", "patched")
+            os.makedirs(out_dir, exist_ok=True)
+            out_path = os.path.join(out_dir, f"{target_stem}.kernel-patched.img")
+            self.lbl_extra_list.setText(f"Patching {target_stem}.img with custom kernel...")
+            QApplication.processEvents()
+
+            patched = patch_boot_with_kernel(
+                boot_item.file_path,
+                kernel_path,
+                output_path=out_path,
+                magiskboot_path=mb,
+                log_cb=lambda m: self.signals.log.emit(m),
+            )
+
+            # Replace any existing override for same target
+            self.plan_opts.extra_files = [x for x in self.plan_opts.extra_files if x.target_stem != target_stem]
+            self.plan_opts.extra_files.append(ExtraOverride(patched, target_stem))
+            self.signals.log.emit(f"✓ Custom kernel patched into {target_stem}.img")
+            self._refresh_wizard_ui()
+        except Exception as e:
+            self.signals.log.emit(f"✗ Kernel patch failed: {e}")
+            show_info_popup(self, "Kernel Patch Failed", str(e), caution=True)
+            self._refresh_wizard_ui()
+
     def _jump_wizard(self, step: int):
         self.wizard_step = step
         self._refresh_wizard_ui()
@@ -3664,8 +3728,8 @@ class LeafFlasherMainWindow(QMainWindow):
             ),
             2: (
                 tr("fg_add_or_swap_extra_files", "Add or Swap Extra Files"),
-                tr("fg_lets_you_put_in_extra_img_files_like_super", "Attach super_empty.img or a Magisk/KernelSU patched boot.img."),
-                tr("fg_pick_yes_if_your_guide_gave_you_super_empt", "Leave empty to flash default ROM files."),
+                tr("fg_lets_you_put_in_extra_img_files_like_super", "Attach extra .img files, or patch boot.img with a custom kernel from an AnyKernel3 ZIP or kernel Image."),
+                tr("fg_pick_yes_if_your_guide_gave_you_super_empt", "Use Custom Kernel to patch the ROM boot image with magiskboot before flashing."),
             ),
             3: (
                 tr("fg_disable_dm_verity_verification", "Disable dm-verity Verification"),
