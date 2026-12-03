@@ -108,19 +108,21 @@ Leaf Flasher also ships with a command-line interface and a terminal UI.
 
 ```bash
 # CLI
-python cli.py --help
-python cli.py devices
-python cli.py flash /path/to/rom.zip --slot a --reboot system
-python cli.py partition boot boot.img
-python cli.py sideload update.zip
-python cli.py payload inspect payload.bin
-python cli.py payload extract payload.bin --out extracted
+./lf --help
+./lf devices
+./lf flash /path/to/rom.zip --slot a --reboot system
+./lf partition boot boot.img
+./lf sideload update.zip
+./lf payload inspect payload.bin
+./lf payload extract payload.bin --out extracted
 
-# TUI (requires textual)
-python tui.py
+# Open TUI
+./lftui
+# or
+./lf tui
 ```
 
-The CLI uses stdlib `argparse` and reuses the same core flashing/payload/platform-tools modules as the GUI. The TUI uses `textual` and provides interactive tabs for device status, flashing, partition flashing, sideload, payload extraction, and tools.
+If installed to your PATH, you can use `lf` and `lftui` directly. The CLI uses stdlib `argparse` and reuses the same core flashing/payload/platform-tools modules as the GUI. The TUI uses `textual` and provides interactive tabs for device status, flashing, partition flashing, sideload, payload extraction, and tools.
 
 ## Build from Source
 
