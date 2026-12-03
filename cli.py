@@ -420,6 +420,13 @@ def cmd_adb(args):
     return 0 if rc == 0 else 1
 
 
+def cmd_tui(_args):
+    from tui import main as tui_main
+
+    tui_main()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="leafflasher", description="Leaf Flasher PC CLI")
     sub = p.add_subparsers(dest="command", required=True)
@@ -486,6 +493,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--timeout", type=float, default=120.0)
     s.add_argument("args", nargs=argparse.REMAINDER)
     s.set_defaults(func=cmd_adb)
+
+    s = sub.add_parser("tui", help="Open the terminal UI")
+    s.set_defaults(func=cmd_tui)
 
     return p
 
